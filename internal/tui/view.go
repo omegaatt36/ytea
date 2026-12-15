@@ -240,40 +240,53 @@ func (m Model) tabAt(x int) (focus, bool) {
 
 // The status lives on the player's bottom edge, so the footer is keys only.
 func (m Model) renderFooter() string {
+	h := m.help
+	h.SetWidth(0)
 	if m.fullHelp {
-		return ansi.Truncate(m.help.ShortHelpView([]key.Binding{m.keys.closeHelp}), m.width, "…")
+		return ansi.Truncate(h.ShortHelpView([]key.Binding{m.keys.closeHelp}), m.width, "…")
 	}
-	// "? more" is rendered apart from the context entries, since truncation
-	// drops trailing entries and it must stay visible.
-	more := m.help.ShortHelpView([]key.Binding{m.keys.global.Help})
-	sep := m.help.Styles.ShortSeparator.Render(m.help.ShortSeparator)
-	if ctx := m.contextHelp(m.help.Width() - lipgloss.Width(sep+more)); ctx != "" {
-		return ctx + sep + more
+
+	_, keys := m.contextKeys()
+	entries := keys.ShortHelp()
+	more := h.ShortHelpView([]key.Binding{m.keys.global.Help})
+	sep := h.Styles.ShortSeparator.Inline(true).Render(h.ShortSeparator)
+	context := h.ShortHelpView(entries)
+	if context == "" {
+		return ansi.Truncate(more, m.width, "")
 	}
-	ellipsis := m.help.Styles.Ellipsis.Inline(true).Render(m.help.Ellipsis)
+	if full := context + sep + more; lipgloss.Width(full) <= m.width {
+		return full
+	}
+
+	ellipsis := h.Styles.Ellipsis.Inline(true).Render(h.Ellipsis)
+	tail := " " + ellipsis + sep + more
+	remaining := m.width - lipgloss.Width(tail)
+	var prefix strings.Builder
+	for _, binding := range entries {
+		entry := h.ShortHelpView([]key.Binding{binding})
+		if entry == "" {
+			continue
+		}
+		if prefix.Len() > 0 {
+			entry = sep + entry
+		}
+		width := lipgloss.Width(entry)
+		if width > remaining {
+			break
+		}
+		prefix.WriteString(entry)
+		remaining -= width
+	}
+	if prefix.Len() > 0 {
+		return prefix.String() + tail
+	}
+
 	for _, separator := range []string{sep, " ", ""} {
 		if candidate := ellipsis + separator + more; lipgloss.Width(candidate) <= m.width {
 			return candidate
 		}
 	}
-	return more
-}
-
-// bubbles help (v2.2.1) appends an overflowing entry when its " …" tail would
-// not fit either, so shrink the width until the output actually fits.
-func (m Model) contextHelp(width int) string {
-	_, keys := m.contextKeys()
-	h := m.help
-	if h.Width() == 0 {
-		return h.View(keys)
-	}
-	for w := width; w > 0; w-- {
-		h.SetWidth(w)
-		if s := h.View(keys); lipgloss.Width(s) <= width {
-			return s
-		}
-	}
-	return ""
+	return ansi.Truncate(more, m.width, "")
 }
 
 func (m Model) renderFullHelp(height int) string {
