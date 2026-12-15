@@ -137,7 +137,7 @@ func TestAccountPlaylistSectionHiddenWithoutSource(t *testing.T) {
 	if cmd != nil {
 		t.Fatalf("no account source scheduled a request: %T", cmd())
 	}
-	view := accountPlaylistView(m)
+	view := ansi.Strip(m.renderBody(m.screen().body))
 	if strings.Contains(view, "YouTube") || !strings.Contains(view, "Local favorites") {
 		t.Fatalf("Playlists view without account source = %q", view)
 	}

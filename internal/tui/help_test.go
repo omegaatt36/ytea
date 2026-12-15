@@ -137,8 +137,7 @@ func TestShortHelpOmitsRepeatAndShuffle(t *testing.T) {
 func TestShortHelpTruncatesWholeEntriesAndKeepsMore(t *testing.T) {
 	m := overlayModel(t, focusQueue)
 	entries := m.keys.queue.ShortHelp()
-	// bubbles renders its " …" tail only when it fits with a cell to spare.
-	roomy := lipgloss.Width(" · ? more") + 3
+	roomy := lipgloss.Width(" … · ? more")
 	for width := 9; width <= 120; width++ {
 		got := footerHelp(resize(m, width))
 		if w := lipgloss.Width(got); w > width {
